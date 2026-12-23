@@ -101,6 +101,8 @@ node tools/shots.mjs en      # store screenshots
 python tools/pack.py         # zip for the Chrome Web Store
 ```
 
+**Releasing:** raise `version` in [`extension/manifest.json`](extension/manifest.json) and push to `main`. [GitHub Actions](.github/workflows/release.yml) packs the extension, makes a release and sends the same zip to the Chrome Web Store for review.
+
 ## Made with Claude Code
 
 The code, tests, icon and texts in this repository were generated with [Claude Code](https://claude.com/claude-code), Anthropic's coding agent, under the direction of [techoji](https://github.com/techoji).

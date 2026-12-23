@@ -1,0 +1,68 @@
+# Raise "version" in extension/manifest.json and push to main. This then packs the extension,
+# makes a GitHub release and sends the same zip to the Chrome Web Store for review.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: [extension/manifest.json]
+  workflow_dispatch:
+    inputs:
+      submit:
+        description: Send the current version to the Chrome Web Store even if it is already released on GitHub
+        type: boolean
+        default: false
+
+concurrency: release
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  CWS_ITEM: lcmblfacaefgeomkfngghkeohcoollej
+  CWS_PUBLISHER: ${{ vars.CWS_PUBLISHER }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the code
+        run: |
+          for f in extension/*.js; do node --check --input-type=module < "$f"; done
+          python3 tools/locales.py
+          git diff --exit-code -- extension/_locales
+
+      - name: Pack
+        id: pack
+        run: |
+          python3 tools/pack.py
+          version=$(jq -r .version extension/manifest.json)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" > /dev/null 2>&1; then new=false; else new=true; fi
+          echo "new=$new" >> "$GITHUB_OUTPUT"
+          echo "Version $version, new: $new" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: GitHub release
+        if: steps.pack.outputs.new == 'true'
+        env:
+          V: ${{ steps.pack.outputs.version }}
+        run: gh release create "v$V" "store/tabtone-$V.zip" --target "$GITHUB_SHA" --title "TabTone Equalizer $V" --generate-notes
+
+      - name: Chrome Web Store
+        env:
+          CWS_KEY: ${{ secrets.CWS_KEY }}
+          V: ${{ steps.pack.outputs.version }}
+          SUBMIT: ${{ steps.pack.outputs.new == 'true' || inputs.submit }}
+        run: |
+          if [ -z "$CWS_KEY" ]; then
+            echo "::notice::The store key is not set up yet, so nothing was sent to the Chrome Web Store."
+          elif [ "$SUBMIT" = true ]; then
+            node tools/publish.mjs submit "store/tabtone-$V.zip" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            node tools/publish.mjs status | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+        shell: bash
