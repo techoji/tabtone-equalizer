@@ -1,8 +1,23 @@
 // Drives a throwaway Chrome profile over the DevTools pipe: no dependencies, never touches the user's own profile.
 import { spawn } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, cpSync, readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+
+// Nothing in these tools may be heard. Chrome's own mute flags also silence tab capture, so instead:
+//  1. this copy of the extension plays into a null device;
+//  2. pages play test signals at -60 dBFS, and louder ones only while captured, when Chrome
+//     itself keeps the tab's sound away from the speakers.
+export function silentExtension() {
+  const dir = mkdtempSync(path.join(process.env.TT_TMP || tmpdir(), 'tabtone-ext-'));
+  cpSync(fileURLToPath(new URL('../extension', import.meta.url)), dir, { recursive: true });
+  const file = path.join(dir, 'offscreen.js'), code = readFileSync(file, 'utf8');
+  const silent = code.replace('new AudioContext()', "new AudioContext({ sinkId: { type: 'none' } })");
+  if (silent === code) throw new Error('could not silence the engine');
+  writeFileSync(file, silent);
+  return dir;
+}
 
 export async function launch(extra = []) {
   const profile = mkdtempSync(path.join(process.env.TT_TMP || tmpdir(), 'tabtone-'));

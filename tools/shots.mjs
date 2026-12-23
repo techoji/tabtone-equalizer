@@ -1,5 +1,5 @@
 // Store pictures from the real popup.  Run: node tools/shots.mjs en|ru|uk
-import { launch, sleep } from './chrome.mjs';
+import { launch, sleep, silentExtension } from './chrome.mjs';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { writeFileSync, mkdirSync } from 'node:fs';
@@ -10,7 +10,7 @@ const T = {
   d1: ['Drag points on the curve and hear the change at once', 'Тяните точки на кривой и сразу слышите разницу', 'Тягніть точки на кривій і одразу чуєте різницю'],
   s2: ['Save your own presets', 'Сохраняйте свои пресеты', 'Зберігайте власні пресети'],
   d2: ['Light and dark themes, seven presets to start from', 'Светлая и тёмная темы, семь готовых пресетов', 'Світла й темна теми, сім готових пресетів'],
-  s3: ['Every tab gets its own sound', 'У каждой вкладки свой звук', 'Кожна вкладка має свій звук'],
+  s3: ['One tab or all of them at once', 'Одна вкладка или сразу все', 'Одна вкладка або відразу всі'],
   d3: ['Volume up to 300%, night mode and mono', 'Громкость до 300%, ночной режим и моно', 'Гучність до 300%, нічний режим і моно'],
   tabs: [['Evening jazz', 'History podcast'], ['Вечерний джаз', 'Подкаст об истории'], ['Вечірній джаз', 'Подкаст про історію']],
   mine: [['Headphones', 'Kitchen speaker', 'Late films'], ['Наушники', 'Колонка на кухне', 'Ночное кино'], ['Навушники', 'Колонка на кухні', 'Нічне кіно']]
@@ -37,7 +37,7 @@ const out = fileURLToPath(new URL(`../store/${lang}/`, import.meta.url));
 mkdirSync(out, { recursive: true });
 
 const b = await launch([`--lang=${lang}`]);
-const { id } = await b.cdp('Extensions.loadUnpacked', { path: fileURLToPath(new URL('../extension', import.meta.url)) });
+const { id } = await b.cdp('Extensions.loadUnpacked', { path: silentExtension() });
 await sleep(800);
 const grab = async t => (await t.s('Page.captureScreenshot', { format: 'png' })).data;
 
@@ -54,15 +54,20 @@ async function panel(p) {
   const pop = await popup(p);
   const tabId = await pop.ev(`chrome.tabs.query({ active: true, currentWindow: true }).then(t => t[0].id)`);
   await click(pop, '#power'); await sleep(1000);
+  if (await pop.ev(`document.getElementById('power').ariaPressed`) !== 'true') throw new Error('not captured, so no sound');
+  await p.ev(`document.querySelector('audio').play()`);       // captured by now, so it cannot be heard
   await b.cdp('Target.closeTarget', { targetId: pop.targetId }).catch(() => {});
   const t = await b.open('about:blank');
   await t.s('Emulation.setDeviceMetricsOverride', { width: 780, height: 562, deviceScaleFactor: 2, mobile: false });
   await t.s('Page.navigate', { url: `chrome-extension://${id}/popup.html?tab=${tabId}` });
   await sleep(1000);
   await t.ev(`document.documentElement.classList.remove('window')`);
+  // Match the real popup, which is exactly as tall as its content.
+  t.height = await t.ev('document.body.offsetHeight');
+  await t.s('Emulation.setDeviceMetricsOverride', { width: 780, height: t.height, deviceScaleFactor: 2, mobile: false });
   return t;
 }
-const page = async i => { const p = await b.open(`${base}/${i}`); await p.ev(`document.querySelector('audio').play()`); return p; };
+const page = async i => { return b.open(`${base}/${i}`); };
 const use = async (pop, gains, sel) => {
   await pop.ev(`(async () => { const g = ${JSON.stringify(gains)}, F = document.querySelectorAll('#points button');
     for (let i = 0; i < g.length; i++) { F[i].focus(); const [f, v] = g[i]; for (const [id, x] of [['fF', f], ['fG', v]]) { const e = document.getElementById(id); e.value = x; e.dispatchEvent(new Event('change')); } }
@@ -71,7 +76,7 @@ const use = async (pop, gains, sel) => {
 const snap = async (pop, name, title, text, light) => {
   await sleep(1400);
   await b.cdp('Target.activateTarget', { targetId: pop.targetId }); await sleep(500);
-  const [w, h] = [780, 562];
+  const [w, h] = [780, pop.height];
   const img = await grab(pop);
   const t = await b.open('about:blank');
   await t.s('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
@@ -94,14 +99,15 @@ const save = async name => { await pop.ev(`(() => { document.getElementById('sav
 await save(T.mine[L][1]);
 
 await use(pop, [[70, 7], [40, 0], [95, 4], [180, 0], [330, -4], [640, 0], [1500, 2], [3400, -8], [6500, 5], [10240, 0], [14000, 4]], 7); await save(T.mine[L][0]);
-await click(pop, '#theme'); await sleep(4000);
+await click(pop, '#theme'); await click(pop, '#pick'); await sleep(4000);
 await snap(pop, 'screenshot-2', T.s2[L], T.d2[L], true);
+await click(pop, '#pick');
 await click(pop, '#theme');
 await b.cdp('Target.closeTarget', { targetId: pop.targetId }); await sleep(300);
 const p1 = await page(1);
 pop = await panel(p1);
-await pop.ev(`document.querySelectorAll('#chips button')[1].click()`);
-await click(pop, '#night');
+await pop.ev(`document.querySelectorAll('#presets button')[1].click()`);
+await click(pop, '#night'); await click(pop, '[data-scope=all]'); await pop.ev(`document.getElementById('toast').hidden = true`);
 await pop.ev(`(() => { const e = document.getElementById('vol'); e.value = 30; e.dispatchEvent(new Event('input')); document.querySelectorAll('#points button')[7].focus(); document.activeElement.blur(); })()`);
 await snap(pop, 'screenshot-3', T.s3[L], T.d3[L]);
 
@@ -110,9 +116,10 @@ if (lang === 'en') {
   await t.s('Emulation.setDeviceMetricsOverride', { width: 440, height: 280, deviceScaleFactor: 1, mobile: false });
   await t.ev(`document.documentElement.innerHTML = ${JSON.stringify(`<style>*{margin:0}body{width:440px;height:280px;overflow:hidden;position:relative;font-family:Arial,sans-serif;color:#f3dcae;background:#252a42}
     h1{position:absolute;left:0;right:0;top:40px;text-align:center;font-size:52px;letter-spacing:-.02em}svg{position:absolute;left:0;top:104px}</style>
-    <h1>TabTone</h1><svg width="440" height="176" viewBox="0 0 440 176"><path d="M-10 128C130 128 140 48 220 48s90 80 230 80" fill="none" stroke="#8fd8ff" stroke-width="7"/>
-    <circle cx="220" cy="48" r="13" fill="#8fd8ff"/><circle cx="74" cy="122" r="13" fill="#ff9c7d"/><circle cx="366" cy="122" r="13" fill="#ff9c7d"/></svg>`)}`);
+    <h1>TabTone</h1><svg width="440" height="176" viewBox="0 0 440 176"><path d="M-10 128C130 128 140 48 220 48s90 80 230 80" fill="none" stroke="#b4f0df" stroke-width="7"/>
+    <circle cx="220" cy="48" r="13" fill="#b4f0df"/><circle cx="74" cy="122" r="13" fill="#a87fd1"/><circle cx="366" cy="122" r="13" fill="#a87fd1"/></svg>`)}`);
   await sleep(300);
   writeFileSync(`${out}../promo-440x280.png`, Buffer.from(await grab(t), 'base64'));
 }
+for (const p of [p0, p1]) await p.ev(`document.querySelector('audio').pause()`);
 await b.close(); srv.close(); console.log(lang, 'done'); process.exit(0);

@@ -1,11 +1,11 @@
 :root {
   --bg: #252a42; --ink: #f3dcae; --on-ink: #252a42; --dim: #f3dcae99; --line: #f3dcaecc;
-  --bell: #8fd8ff; --shelf: #ff9c7d; --raise: #30365280; --panel: #1c2035;
+  --bell: #b4f0df; --shelf: #a87fd1; --raise: #30365280; --panel: #1c2035;
   color-scheme: dark;
 }
 :root[data-theme=light] {
   --bg: #f6eedd; --ink: #2a3050; --on-ink: #f6eedd; --dim: #2a3050b8; --line: #2a3050b0;
-  --bell: #1579bd; --shelf: #d2512b; --raise: #e9dec680; --panel: #fffaf0;
+  --bell: #0d8f78; --shelf: #7a4bb5; --raise: #e9dec680; --panel: #fffaf0;
   color-scheme: light;
 }
 * { box-sizing: border-box; margin: 0; }
@@ -35,9 +35,10 @@ h1 { font-size: 25px; line-height: 1.25; font-weight: 700; white-space: nowrap; 
 .side { min-width: 0; text-align: right; line-height: 1.4; }
 .side > * { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-nav { display: flex; gap: 4px; margin-left: 42px; }
-nav button { height: 25px; border-bottom: 0; border-radius: 6px 6px 0 0; }
-nav button[aria-selected=true] { background: var(--ink); color: var(--on-ink); }
+nav { display: flex; justify-content: space-between; margin-left: 42px; }
+.tabs { display: flex; gap: 4px; }
+.tabs button { height: 25px; border-bottom: 0; border-radius: 6px 6px 0 0; }
+.tabs button[aria-selected=true] { background: var(--ink); color: var(--on-ink); }
 #count:not(:empty) { margin-left: 5px; font-size: 12px; }
 
 main { display: flex; height: 348px; }
@@ -48,12 +49,13 @@ aside { width: 42px; padding: 6px 8px 0 0; display: flex; flex-direction: column
 #spectrum[aria-pressed=true] { background: var(--ink); color: var(--on-ink); }
 aside label { margin-top: 14px; font-size: 9.5px; letter-spacing: -.02em; }
 aside output { font-size: 10px; font-variant-numeric: tabular-nums; }
-.fader { flex: 1; min-height: 0; width: 36px; margin-top: 4px; position: relative; }
+.fader { flex: 1; min-height: 0; width: 36px; margin-top: 4px; position: relative; container-type: size; }
 .fader::before, #level { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: var(--ink); opacity: .35; }
 #level { opacity: 1; background: var(--bell); transform: scaleY(0); transform-origin: bottom; }
-#vol { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; writing-mode: vertical-lr; direction: rtl; appearance: none; background: none; cursor: pointer; }
-#vol::-webkit-slider-runnable-track { width: 100%; background: none; }
-#vol::-webkit-slider-thumb { appearance: none; width: 36px; height: 6px; background: var(--ink); border-radius: 1px; }
+/* A horizontal slider turned on its side: vertical sliders in CSS need a much newer Chrome than 116. */
+#vol { position: absolute; left: 50%; top: 50%; width: 100cqh; height: 36px; margin: 0; transform: translate(-50%, -50%) rotate(-90deg); appearance: none; background: none; cursor: pointer; }
+#vol::-webkit-slider-runnable-track { height: 36px; background: none; }
+#vol::-webkit-slider-thumb { appearance: none; width: 6px; height: 36px; background: var(--ink); border-radius: 1px; }
 
 #graph { flex: 1; min-width: 0; position: relative; border: 1px solid var(--line); touch-action: none; }
 #graph canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -63,9 +65,10 @@ aside output { font-size: 10px; font-variant-numeric: tabular-nums; }
   display: grid; place-items: center; background: none; cursor: grab; touch-action: none; outline: none; color: var(--bell);
 }
 #points button.shelf { color: var(--shelf); }
-#points button::before { content: ""; width: 11px; height: 11px; border-radius: 50%; background: currentColor; }
-#points button:hover::before, #points button[aria-current=true]::before { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px currentColor; }
-#points button:focus-visible::before { box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px currentColor; }
+#points button::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: currentColor; transition: transform .12s; }
+#points button:hover::before, #points button.drag::before { transform: scale(1.2); }
+/* Keyboard only: a mouse click never draws this ring. */
+#points button:focus-visible::before { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px currentColor; }
 #points button.drag { cursor: grabbing; z-index: 2; }
 #tip, #band, #toast { position: absolute; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; }
 #tip { pointer-events: none; transform: translate(-50%, -100%); z-index: 3; padding: 3px 8px; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -86,21 +89,56 @@ aside output { font-size: 10px; font-variant-numeric: tabular-nums; }
 .check { display: flex; align-items: center; gap: 5px; cursor: pointer; }
 .check input { appearance: none; width: 14px; height: 14px; margin: 0; border: 1px solid var(--ink); border-radius: 3px; display: grid; place-items: center; cursor: pointer; }
 .check input:checked::before { content: ""; width: 8px; height: 8px; border-radius: 1px; background: var(--ink); }
-#chips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin: 6px -2px 0 40px; padding: 2px; max-height: 60px; overflow-y: auto; scrollbar-width: thin; }
-#chips button { max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
-#chips .on { background: var(--ink); color: var(--on-ink); }
+/* Preset picker: one button on the graph's top edge, tiles with each preset's curve inside. */
+#picker { position: relative; }
+#pick { display: flex; align-items: center; gap: 8px; height: 25px; min-width: 150px; max-width: 230px; padding: 0 10px; border-bottom: 0; border-radius: 6px 6px 0 0; }
+#pick span { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; }
+#pick:active { background: var(--raise); color: var(--ink); }
+#pick[aria-expanded=true] { background: var(--panel); }
+#picker svg { flex: none; fill: none; stroke: var(--bell); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+#pick .now { width: 28px; height: 16px; stroke-width: 2.6; }
+#pick .arrow { width: 10px; height: 6px; stroke: currentColor; transition: transform .15s; }
+#pick[aria-expanded=true] .arrow { transform: rotate(180deg); }
+#menu {
+  position: absolute; right: 0; top: 100%; z-index: 6; width: 324px; max-height: 330px; overflow-y: auto; scrollbar-width: thin;
+  padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px 0 6px 6px; box-shadow: 0 14px 34px #0006;
+}
+#menu h2 { margin: 12px 0 7px; padding-top: 11px; border-top: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); font-size: 12px; font-weight: 400; color: var(--dim); }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.tiles button {
+  min-width: 0; height: 58px; padding: 8px 5px 0; border: 0; border-radius: 5px; background: var(--raise);
+  display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 12px; line-height: 15px;
+}
+.tiles span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.tiles svg { width: 46px; height: 26px; }
+#picker .tiles svg path:first-child { stroke: currentColor; stroke-width: 1; opacity: .22; }
+.tiles button:hover { box-shadow: inset 0 0 0 1px var(--line); }
+.tiles button:active, .tiles .on { background: var(--ink); color: var(--on-ink); }
+#picker .tiles button:active svg, #picker .tiles .on svg { stroke: var(--on-ink); }
 
-#guide, #active { height: 414px; border: 1px solid var(--line); margin-left: 42px; padding: 22px 26px; overflow-y: auto; }
+#guide, #active { height: 378px; border: 1px solid var(--line); margin-left: 42px; padding: 22px 26px; overflow-y: auto; }
 .window #guide, .window #active { flex: 1; }
 #guide ul { padding-left: 18px; display: grid; gap: 13px; font-size: 15px; line-height: 1.45; max-width: 600px; }
-#active p { font-size: 15px; }
-#tabs { display: grid; gap: 10px; }
-#tabs div { display: flex; align-items: center; gap: 10px; min-width: 0; }
-#tabs .link { min-width: 0; font-size: 15px; overflow: hidden; text-overflow: ellipsis; text-decoration: none; }
+#active p { font-size: 15px; line-height: 1.45; }
+#active .note { margin-top: 22px; font-size: 13px; color: var(--dim); max-width: 560px; }
+#tabs { display: grid; gap: 4px; }
+#tabs div { display: flex; align-items: center; gap: 12px; min-width: 0; height: 36px; padding: 0 6px 0 10px; border-radius: 5px; }
+#tabs div:hover, #tabs .on { background: var(--raise); }
+#tabs .link { flex: 1; min-width: 0; text-align: left; font-size: 15px; overflow: hidden; text-overflow: ellipsis; text-decoration: none; }
+#tabs .off .link { color: var(--dim); }
 #tabs .on .link { font-weight: 700; }
+#tabs .x { width: 24px; padding: 0; border: 0; font-size: 18px; line-height: 1; }
+.switch { appearance: none; flex: none; width: 34px; height: 18px; margin: 0; border: 1px solid var(--ink); border-radius: 9px; position: relative; cursor: pointer; }
+.switch::before { content: ""; position: absolute; left: 3px; top: 3px; width: 10px; height: 10px; border-radius: 50%; background: var(--ink); transition: transform .15s; }
+.switch:checked { background: var(--bell); border-color: var(--bell); }
+.switch:checked::before { background: var(--bg); transform: translateX(16px); }
 
 .center { display: flex; justify-content: center; gap: 10px; margin-top: 9px; }
 .center button { height: 26px; }
+#scope { display: flex; margin-right: 14px; }
+#scope button:first-child { border-radius: 3px 0 0 3px; }
+#scope button:last-child { border-radius: 0 3px 3px 0; border-left: 0; }
+#scope button[aria-checked=true] { background: var(--ink); color: var(--on-ink); }
 footer { display: flex; justify-content: space-between; margin-top: 8px; }
 
 #toast { left: 50%; bottom: 40px; transform: translateX(-50%); z-index: 5; max-width: 92%; display: flex; gap: 14px; padding: 9px 14px; font-size: 14px; width: max-content; }

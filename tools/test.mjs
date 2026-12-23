@@ -1,24 +1,24 @@
 // End-to-end check in real Chrome: real tab audio, real popup, measured output levels.  Run: node tools/test.mjs  (or two halves side by side: test.mjs a, test.mjs b)
-import { launch, sleep } from './chrome.mjs';
+import { launch, sleep, silentExtension } from './chrome.mjs';
 import { tmpdir } from 'node:os';
 import http from 'node:http';
-import { fileURLToPath } from 'node:url';
 import { writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
 const SR = 48000;
 function wav(fn, sec = 40) {
-  const n = SR * sec, b = Buffer.alloc(44 + n * 4);
-  b.write('RIFF', 0); b.writeUInt32LE(36 + n * 4, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16);
-  b.writeUInt16LE(1, 20); b.writeUInt16LE(2, 22); b.writeUInt32LE(SR, 24); b.writeUInt32LE(SR * 4, 28);
-  b.writeUInt16LE(4, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 4, 40);
-  for (let i = 0; i < n; i++) fn(i / SR).forEach((v, c) => b.writeInt16LE(Math.round(v * 32767), 44 + i * 4 + c * 2));
+  const n = SR * sec, b = Buffer.alloc(44 + n * 8);                     // 32-bit float: exact even when very quiet
+  b.write('RIFF', 0); b.writeUInt32LE(36 + n * 8, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16);
+  b.writeUInt16LE(3, 20); b.writeUInt16LE(2, 22); b.writeUInt32LE(SR, 24); b.writeUInt32LE(SR * 8, 28);
+  b.writeUInt16LE(8, 32); b.writeUInt16LE(32, 34); b.write('data', 36); b.writeUInt32LE(n * 8, 40);
+  for (let i = 0; i < n; i++) fn(i / SR).forEach((v, c) => b.writeFloatLE(v, 44 + i * 8 + c * 4));
   return b;
 }
 const tone = (f, a) => t => a * Math.sin(2 * Math.PI * f * t);
+const QUIET = 100;            // tones are sent 40 dB down (inaudible) and scaled back up when measured
 const files = {
-  '/both.wav': wav(t => [tone(1000, 0.1)(t), tone(1000, 0.1)(t)]),
-  '/left.wav': wav(t => [tone(1000, 0.1)(t), 0]),
+  '/both.wav': wav(t => [tone(1000, 0.1 / QUIET)(t), tone(1000, 0.1 / QUIET)(t)]),
+  '/left.wav': wav(t => [tone(1000, 0.1 / QUIET)(t), 0]),
   '/loud.wav': wav(t => [tone(1000, 0.7)(t), tone(1000, 0.7)(t)])
 };
 const srv = http.createServer((q, r) => {
@@ -35,7 +35,7 @@ const want = process.argv[2];
 const step = async (name, fn) => { if (want && part && part !== want) return; try { const r = await Promise.race([fn(), sleep(9000).then(() => { throw new Error('timed out'); })]); console.log('PASS', name, r ?? ''); } catch (e) { failed++; console.log('FAIL', name, '\n    ', e.message.split('\n').slice(0, 6).join('\n     ')); } };
 const near = (x, want, tol, what = '') => assert.ok(Math.abs(x - want) <= tol, `${what} got ${x}, want ${want} ±${tol}`);
 
-const { id } = await b.cdp('Extensions.loadUnpacked', { path: fileURLToPath(new URL('../extension', import.meta.url)) });
+const { id } = await b.cdp('Extensions.loadUnpacked', { path: silentExtension() });
 await sleep(800);
 const find = async (type, url) => (await b.targets()).filter(t => t.type === type && t.url.startsWith(url)).at(-1);
 const sw = await b.attach((await find('service_worker', `chrome-extension://${id}`)).targetId);
@@ -63,7 +63,7 @@ const closePopup = async pop => { await b.cdp('Target.closeTarget', { targetId: 
 const peaks = async (pop, tabId) => {
   await sleep(450);
   return pop.ev(`new Promise(ok => { const p = chrome.runtime.connect({ name: 'panel' });
-    p.onMessage.addListener(m => { if (m.t === 'frame') { ok(m.peaks || null); p.disconnect(); } }); p.postMessage({ t: 'frame', tabId: ${tabId} }); })`);
+    p.onMessage.addListener(m => { if (m.t === 'frame') { ok(m.peaks?.map(v => v * ${QUIET}) || null); p.disconnect(); } }); p.postMessage({ t: 'frame', tabId: ${tabId} }); })`);
 };
 const db = v => 20 * Math.log10(v);
 const shot = async (pop, name) => writeFileSync(`${process.env.TT_TMP || tmpdir()}/${name}.png`, Buffer.from((await pop.s('Page.captureScreenshot', {})).data, 'base64'));
@@ -128,6 +128,14 @@ await step('save, apply, overwrite, delete, undo a preset', async () => {
   await click('#delete'); await sleep(500); assert.equal((await names()).length, 0);
   await click('#toast button'); await sleep(400); assert.equal((await names()).length, 1);
 });
+await step('preset menu: opens, applies, names the choice, closes', async () => {
+  const label = () => pop.ev(`${$('#pick span')}.textContent`), hidden = () => pop.ev(`${$('#menu')}.hidden`);
+  await click('#pick'); assert.equal(await hidden(), false); await shot(pop, 'menu');
+  await click('#presets button:nth-child(2)'); assert.equal(await label(), 'Voice'); assert.equal(await hidden(), false);
+  near(db((await peaks(pop, tabId))[0]), -20, 6);
+  await click('#chips button'); assert.equal(await label(), 'Мой <b>"тест"');
+  await click('h1'); assert.equal(await hidden(), true);
+});
 await step('closing and reopening the popup keeps sound and settings', async () => {
   await closePopup(pop); pop = await popup(p1);
   assert.equal(await pop.ev(`${$('#power')}.getAttribute('aria-pressed')`), 'true');
@@ -142,19 +150,27 @@ await step('mono puts a left-only sound in both ears', async () => {
   await click('label:has(#mono)');
 });
 await step('300% volume on a loud tab stays below clipping', async () => {
+  assert.ok((await peaks(pop, tabId))[0] > 0.01, 'the tab must be captured before anything loud plays');
   await p1.ev(`(async () => { const a = document.querySelector('audio'); a.src = '/loud.wav'; await a.play(); })()`);
   await pop.ev(`(() => { const e = ${$('#vol')}; e.value = 100; e.dispatchEvent(new Event('input')); })()`);
-  await sleep(500); const p = await peaks(pop, tabId); assert.ok(p[0] <= 1 && p[0] > 0.8, p[0]); 
+  await sleep(500); const p = (await peaks(pop, tabId)).map(v => v / QUIET); assert.ok(p[0] <= 1 && p[0] > 0.8, p[0]); 
   await pop.ev(`(() => { const e = ${$('#vol')}; e.value = 0; e.dispatchEvent(new Event('input')); })()`);
   return p[0].toFixed(3);
 });
+await step('volume slider: higher on screen is louder, middle is 100%', async () => {
+  const r = await pop.ev(`(() => { const r = ${$('.fader')}.getBoundingClientRect(); return [r.x + r.width / 2, r.y, r.height]; })()`), out = [];
+  for (const k of [0.1, 0.9, 0.5]) { await mouse('mousePressed', r[0], r[1] + r[2] * k); await mouse('mouseReleased', r[0], r[1] + r[2] * k); await sleep(100); out.push(parseInt(await pop.ev(`${$('#volOut')}.textContent`))); }
+  assert.ok(out[0] > 230 && out[1] < 25 && out[2] === 100, out.join()); return out.join('%, ') + '%';
+});
 await step('night mode lifts quiet more than loud', async () => {
-  await click('label:has(#night)'); await sleep(600); const loud = db((await peaks(pop, tabId))[0]) - db(0.7);
+  await click('label:has(#night)'); await sleep(600); const loud = db((await peaks(pop, tabId))[0] / QUIET) - db(0.7);
   await p1.ev(`(async () => { const a = document.querySelector('audio'); a.src = '/both.wav'; await a.play(); })()`);
   await sleep(1200); const quiet = db((await peaks(pop, tabId))[0]) + 20;
   assert.ok(quiet > loud + 3, `${quiet} vs ${loud}`); await click('label:has(#night)'); return `quiet ${quiet.toFixed(1)} dB, loud ${loud.toFixed(1)} dB`;
 });
 await step('light theme', async () => { await click('#theme'); await shot(pop, 'light'); await click('#theme'); });
+// Whatever happened above, nothing loud may be playing when the tab is released.
+await p1.ev(`document.querySelector('audio').src = '/both.wav'; document.querySelector('audio').play()`);
 part = 'b';
 await step('survives navigation, badge comes back', async () => {
   await closePopup(pop);
@@ -173,9 +189,43 @@ await step('second tab has its own settings; both listed', async () => {
   assert.equal(await pop.ev(`document.querySelectorAll('#tabs div').length`), 2);
   await click('[data-view=active]'); await shot(pop, 'two'); await click('[data-view=guide]'); await shot(pop, 'guide'); await click('[data-view=controls]');
 });
+const row = (n, sel) => `#tabs div:nth-child(${n}) ${sel}`;
+await step('switching a tab off in the list and on again', async () => {
+  await click('[data-view=active]'); await shot(pop, 'list');
+  await click(row(2, '.switch')); near(db((await peaks(pop, tab2))[0]), -20, 0.2);
+  assert.equal(await sw.ev(`chrome.action.getBadgeText({ tabId: ${tab2} })`), '');
+  assert.equal(await pop.ev(`${$('#power')}.getAttribute('aria-pressed')`), 'false');
+  await click(row(2, '.switch')); near(db((await peaks(pop, tab2))[0]), -10, 0.3);
+  assert.equal(await sw.ev(`chrome.action.getBadgeText({ tabId: ${tab2} })`), 'EQ');
+});
+await step('looking at another tab and back keeps the latest settings', async () => {
+  await click(row(1, '.link')); assert.match(await pop.ev(`${$('#fG')}.value`), /^0/);
+  await click('[data-view=active]'); await click(row(2, '.link')); await pop.ev(`document.querySelectorAll('#points button')[6].focus()`);
+  assert.match(await pop.ev(`${$('#fG')}.value`), /^\+10/);
+});
+await step('All tabs: same sound everywhere, undo gives the old one back', async () => {
+  await click('[data-scope=all]'); await shot(pop, 'all');
+  near(db((await peaks(pop, tabId))[0]), -10, 0.3); near(db((await peaks(pop, tab2))[0]), -10, 0.3);
+  await click('#toast button'); near(db((await peaks(pop, tabId))[0]), -20, 0.2); near(db((await peaks(pop, tab2))[0]), -10, 0.3);
+  await click('[data-scope=all]'); await pop.ev(`document.querySelectorAll('#points button')[6].focus()`); await field('#fG', '6');
+  near(db((await peaks(pop, tabId))[0]), -14, 0.3); near(db((await peaks(pop, tab2))[0]), -14, 0.3);
+});
+await step('All tabs: a new tab turns on from one icon click, a stopped one stays off', async () => {
+  await closePopup(pop); const p4 = await page('/four', 'both.wav'); pop = await popup(p4); await sleep(900);
+  assert.equal(await pop.ev(`${$('#power')}.getAttribute('aria-pressed')`), 'true');
+  const tab4 = await pop.ev(`chrome.tabs.query({ active: true, currentWindow: true }).then(t => t[0].id)`);
+  near(db((await peaks(pop, tab4))[0]), -14, 0.3);
+  await click('#power'); await closePopup(pop); pop = await popup(p4); await sleep(900);
+  assert.equal(await pop.ev(`${$('#power')}.getAttribute('aria-pressed')`), 'false');
+  await closePopup(pop); await b.cdp('Target.closeTarget', { targetId: p4.targetId }); await sleep(300);
+});
+await step('This tab only: a change stays in one tab', async () => {
+  pop = await popup(p2); await click('[data-scope=one]'); await pop.ev(`document.querySelectorAll('#points button')[6].focus()`); await field('#fG', '10');
+  near(db((await peaks(pop, tab2))[0]), -10, 0.3); near(db((await peaks(pop, tabId))[0]), -14, 0.3);
+});
 await step('closing a tab, then turning the other off, shuts the engine down', async () => {
   await b.cdp('Target.closeTarget', { targetId: p1.targetId }); await sleep(800);
-  assert.equal(await sw.ev(`chrome.storage.session.get().then(s => Object.keys(s).length)`), 1);
+  assert.equal(await sw.ev(`chrome.storage.session.get().then(s => Object.keys(s).filter(k => k.startsWith('on:')).length)`), 1);
   await click('#power'); await sleep(900);
   assert.equal(await pop.ev(`${$('#power')}.getAttribute('aria-pressed')`), 'false');
   assert.equal(await sw.ev(`chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] }).then(c => c.length)`), 0);

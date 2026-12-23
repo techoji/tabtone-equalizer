@@ -59,7 +59,9 @@ function apply(c, eq, now) {
   set(c.night.knee, eq.night ? 20 : 0);
 }
 
-function bypass(c, on) {
+// A tab plays its original sound while it is switched off in the list, or while a panel holds "original".
+function refreshBypass(c) {
+  const on = c.paused || c.held;
   c.wet.gain.setTargetAtTime(on ? 0 : 1, ctx.currentTime, RAMP);
   c.dry.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, RAMP);
 }
@@ -72,6 +74,7 @@ async function start({ tabId, title, eq, streamId }) {
   await ctx.resume();
   const c = build(stream);
   c.title = title;
+  c.paused = c.held = false;
   apply(c, clean(eq), true);
   tabs.set(tabId, c);
   stream.getAudioTracks()[0].onended = () => stop(tabId);   // tab closed
@@ -91,7 +94,7 @@ function stop(tabId) {
 
 const state = () => ({
   t: 'state', sampleRate: ctx.sampleRate,
-  tabs: [...tabs].map(([tabId, c]) => ({ tabId, title: c.title, eq: c.eq }))
+  tabs: [...tabs].map(([tabId, c]) => ({ tabId, title: c.title, eq: c.eq, paused: c.paused }))
 });
 const broadcast = () => ports.forEach(p => p.postMessage(state()));
 
@@ -126,15 +129,23 @@ chrome.runtime.onConnect.addListener(port => {
   if (port.name !== 'panel') return;
   ports.add(port);
   let held = null;                             // tab whose original sound this panel is previewing
-  const release = () => { if (held && tabs.has(held)) bypass(tabs.get(held), false); held = null; };
+  const hold = (tabId, on) => { const c = tabs.get(tabId); if (c) { c.held = on; refreshBypass(c); } };
+  const release = () => { if (held) hold(held, false); held = null; };
   port.onDisconnect.addListener(() => { ports.delete(port); release(); });
   port.onMessage.addListener(m => {
     const c = tabs.get(m.tabId);
     if (m.t === 'frame') port.postMessage(c ? frame(c) : { t: 'frame' });
+    else if (m.t === 'set' && m.all) tabs.forEach(x => apply(x, clean(m.eq)));
     else if (!c) return;
     else if (m.t === 'set') apply(c, clean(m.eq));
     else if (m.t === 'stop') stop(m.tabId);
-    else if (m.t === 'bypass') { release(); if (m.on) { held = m.tabId; bypass(c, true); } }
+    else if (m.t === 'pause') {
+      c.paused = !!m.on;
+      refreshBypass(c);
+      broadcast();
+      chrome.runtime.sendMessage({ target: 'sw', type: 'mark', tabId: m.tabId, on: !c.paused }).catch(() => {});
+    }
+    else if (m.t === 'bypass') { release(); if (m.on) { held = m.tabId; hold(held, true); } }
   });
   port.postMessage(state());
 });

@@ -13,10 +13,20 @@
   <div class="side"><em data-i18n="warning"></em><span id="tabTitle"></span></div>
 </header>
 
-<nav role="tablist">
+<nav>
+  <div class="tabs" role="tablist">
   <button role="tab" data-view="controls" data-i18n="tabControls" aria-selected="true"></button>
   <button role="tab" data-view="guide" data-i18n="tabGuide" aria-selected="false"></button>
   <button role="tab" data-view="active" aria-selected="false"><span data-i18n="tabActive"></span><b id="count"></b></button>
+  </div>
+  <div id="picker">
+    <button id="pick" aria-haspopup="true" aria-expanded="false" aria-controls="menu"><svg class="now" viewBox="0 0 42 24" aria-hidden="true"><path/></svg><span></span><svg class="arrow" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></button>
+    <div id="menu" hidden>
+      <div id="presets" class="tiles"></div>
+      <h2 data-i18n="myPresets"></h2>
+      <div id="chips" class="tiles"></div>
+    </div>
+  </div>
 </nav>
 
 <main id="controls">
@@ -48,17 +58,19 @@
     <button type="button" id="delete" data-i18n="deletePreset"></button>
     <button type="button" id="reset" data-i18n="reset"></button>
   </form>
-  <div id="chips"></div>
 </div>
 
 <section id="guide" hidden><ul>
   <li data-i18n="g1"></li><li data-i18n="g2"></li><li data-i18n="g3"></li>
-  <li data-i18n="g4"></li><li data-i18n="g5"></li><li data-i18n="g6"></li>
+  <li data-i18n="g4"></li><li data-i18n="g5"></li><li data-i18n="g6"></li><li data-i18n="g7"></li>
 </ul></section>
 
-<section id="active" hidden><p data-i18n="noActive"></p><div id="tabs"></div></section>
+<section id="active" hidden><p data-i18n="noActive"></p><div id="tabs"></div><p class="note" data-i18n="allNote"></p></section>
 
 <div class="center">
+  <div id="scope" role="radiogroup" data-i18n-label="scope" data-i18n-title="scopeHint">
+    <button role="radio" data-scope="one" data-i18n="scopeOne"></button><button role="radio" data-scope="all" data-i18n="scopeAll"></button>
+  </div>
   <button id="power" aria-pressed="false"></button>
   <button id="compare" data-i18n="compare" data-i18n-title="compareHint"></button>
 </div>

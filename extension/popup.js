@@ -29,8 +29,10 @@ let running = [];              // [{tabId, title, eq}] as reported by the engine
 let sampleRate = 48000;
 let userPresets = [];          // [{name, bands}]
 let busy = false;
+let scope = 'one';             // 'one': changes go to the edited tab, 'all': to every equalized tab
 
-const isOn = () => running.some(r => r.tabId === tabId);
+const entry = (id = tabId) => running.find(r => r.tabId === id);
+const isOn = () => !!entry() && !entry().paused;
 const send = msg => port?.postMessage({ tabId, ...msg });
 
 /* ---------- formatting ---------- */
@@ -72,13 +74,13 @@ const curveF = Float32Array.from({ length: CURVE }, (_, i) => Math.max(freqAt(i 
 const mag = new Float32Array(CURVE), phase = new Float32Array(CURVE);
 const total = new Float32Array(CURVE), single = eq.bands.map(() => new Float32Array(CURVE));
 
-function computeCurve() {
+function responseOf(bands, sum = new Float32Array(CURVE), each) {
   if (probeRate !== sampleRate) {
     probe = new OfflineAudioContext(1, 1, sampleRate).createBiquadFilter();
     probeRate = sampleRate;
   }
-  total.fill(0);
-  eq.bands.forEach((b, i) => {
+  sum.fill(0);
+  bands.forEach((b, i) => {
     probe.type = b.type;
     probe.frequency.value = Math.min(b.f, sampleRate / 2 - 1);
     probe.gain.value = b.g;
@@ -86,11 +88,13 @@ function computeCurve() {
     probe.getFrequencyResponse(curveF, mag, phase);
     for (let k = 0; k < CURVE; k++) {
       const db = 20 * Math.log10(Math.max(mag[k], 1e-6));
-      total[k] += db;
-      single[i][k] = db;
+      sum[k] += db;
+      if (each) each[i][k] = db;
     }
   });
+  return sum;
 }
+const computeCurve = () => responseOf(eq.bands, total, single);
 
 /* ---------- drawing ---------- */
 let bins = null, level = 0;
@@ -136,7 +140,7 @@ function draw() {
   // live spectrum
   if (bins && showSpectrum) {
     const x0 = xOf(12);
-    g2.globalAlpha = 0.8;
+    g2.globalAlpha = 0.9;
     g2.beginPath();
     let pen = false;
     bins.forEach((v, i) => {
@@ -150,28 +154,22 @@ function draw() {
     g2.stroke();
   }
 
-  // every band's own bell, fading out where it stops acting
+  // each band's own curve, bright where it acts and fading out where it does not
+  g2.lineWidth = 1.4;
   eq.bands.forEach((b, i) => {
     if (hasGain(b.type) && Math.abs(b.g) < 0.05) return;
     const c = b.type === 'peaking' ? colors.bell : colors.shelf;
     const fade = g2.createLinearGradient(0, 0, W, 0);
     const top = Math.max(...single[i].map(Math.abs), 1);
     for (let k = 0; k < CURVE; k += 9) {
-      const a = Math.min(Math.abs(single[i][k]) / top * 2.2, 1);
-      fade.addColorStop(k / (CURVE - 1), `color-mix(in srgb, ${c} ${Math.round(a * 100)}%, transparent)`);
+      const a = Math.min(Math.abs(single[i][k]) / top * 1.5, 1);
+      fade.addColorStop(k / (CURVE - 1), `color-mix(in srgb, ${c} ${Math.round(a * 90 + 10)}%, transparent)`);
     }
-    g2.globalAlpha = i === selected ? 0.75 : 0.45;
+    g2.globalAlpha = isOn() ? 0.9 : 0.6;
     g2.strokeStyle = fade;
     trace(single[i]);
     g2.stroke();
   });
-
-  // what you actually hear: all bands together
-  g2.globalAlpha = isOn() ? 1 : 0.6;
-  g2.strokeStyle = colors.bell;
-  g2.lineWidth = 1.75;
-  trace(total);
-  g2.stroke();
   g2.globalAlpha = 1;
 }
 
@@ -335,7 +333,12 @@ function render() {
   $('mono').checked = eq.mono;
   $('night').checked = eq.night;
   $('spectrum').ariaPressed = showSpectrum;
-  for (const c of $('chips').children) c.classList.toggle('on', sameBands(c.bands, eq.bands));
+  let current = '';
+  for (const c of document.querySelectorAll('.tiles button')) {
+    if (c.classList.toggle('on', sameBands(c.bands, eq.bands))) current = c.title;
+  }
+  $('pick').querySelector('span').textContent = current || t('presets');
+  $('pick').querySelector('.now path').setAttribute('d', sketchOf(total));
   $('delete').disabled = !mine();
   $('theme').textContent = t(root.dataset.theme === 'dark' ? 'toLight' : 'toDark');
 
@@ -344,6 +347,7 @@ function render() {
   $('power').textContent = t(on ? 'turnOff' : 'turnOn');
   $('power').disabled = busy;
   $('compare').disabled = !on;
+  for (const b of $('scope').children) b.ariaChecked = b.dataset.scope === scope;
   draw();
   drawLevel();
 }
@@ -351,7 +355,9 @@ function render() {
 let saveTimer = 0;
 const flush = () => { clearTimeout(saveTimer); saveTimer = 0; chrome.storage.local.set({ last: eq }); };
 function changed() {
-  send({ t: 'set', eq });
+  const all = scope === 'all';
+  send({ t: 'set', eq, all });
+  for (const r of running) if (all || r.tabId === tabId) r.eq = structuredClone(eq);
   render();
   saveTimer ||= setTimeout(flush, 200);
 }
@@ -365,17 +371,31 @@ async function loadPresets() {
   userPresets = Object.entries(all).filter(([k]) => k.startsWith(PREFIX))
     .map(([k, v]) => ({ name: k.slice(PREFIX.length), bands: cleanBands(v?.bands) }))
     .sort((a, b) => a.name.localeCompare(b.name));
-  $('chips').replaceChildren(
-    ...BUILTIN.map(p => chip(t(`p_${p.id}`), p.bands)),
-    ...userPresets.map(p => chip(p.name, p.bands, true)));
+  $('presets').replaceChildren(...BUILTIN.map(p => tile(t(`p_${p.id}`), p.bands)));
+  $('chips').replaceChildren(...userPresets.map(p => tile(p.name, p.bands, true)));
+  $('chips').hidden = $('chips').previousElementSibling.hidden = !userPresets.length;
+}
+
+// A real response curve, drawn small: 20 Hz to 20 kHz, ±10 dB.
+const TILE = { w: 42, h: 24, db: 10 };
+function sketchOf(sum) {
+  const from = Math.round(posOf(20) * (CURVE - 1));
+  let d = '';
+  for (let k = from; k < CURVE; k += 6) {
+    const y = TILE.h / 2 * (1 - clamp(sum[k] / TILE.db, -1, 1));
+    d += `${d ? 'L' : 'M'}${(TILE.w * (k - from) / (CURVE - 1 - from)).toFixed(1)} ${y.toFixed(1)}`;
+  }
+  return d;
 }
 
 // The user preset named in the name field, if there is one.
 const mine = () => userPresets.find(p => p.name === $('saveName').value.trim());
 
-function chip(label, bands, own) {
+function tile(label, bands, own) {
   const el = document.createElement('button');
-  el.type = 'button'; el.textContent = el.title = label; el.bands = bands;
+  el.type = 'button'; el.title = label; el.bands = bands;
+  el.innerHTML = `<svg viewBox="0 0 ${TILE.w} ${TILE.h}" aria-hidden="true"><path d="M0 ${TILE.h / 2}H${TILE.w}"/><path d="${sketchOf(responseOf(bands))}"/></svg><span></span>`;
+  el.lastElementChild.textContent = label;
   if (own) el.dataset.own = '';
   el.onclick = () => {
     eq.bands = structuredClone(bands);
@@ -411,7 +431,6 @@ $('save').onsubmit = async e => {
   const existed = !!mine();
   const bands = eq.bands.map(b => ({ ...b, f: +b.f.toFixed(1), g: +b.g.toFixed(2), q: +b.q.toFixed(3) }));
   if (!await storePreset(name, bands)) return;
-  $('chips').querySelector('.on')?.scrollIntoView({ block: 'nearest' });
   toast(t(existed ? 'updated' : 'saved', name));
 };
 
@@ -444,13 +463,39 @@ $('spectrum').onclick = () => {
   localStorage.spectrum = showSpectrum ? 'on' : 'off';
   render();
 };
-for (const b of document.querySelectorAll('nav button')) b.onclick = () => view(b.dataset.view);
+for (const b of document.querySelectorAll('.tabs button')) b.onclick = () => view(b.dataset.view);
 function view(name) {
-  for (const b of document.querySelectorAll('nav button')) b.ariaSelected = b.dataset.view === name;
+  // Other views take the same height as the controls, so the popup does not jump.
+  if (!$('controls').hidden) $('guide').style.height = $('active').style.height = fixedTab ? '' : `${$('controls').offsetHeight + $('under').offsetHeight + 6}px`;
+  for (const b of document.querySelectorAll('.tabs button')) b.ariaSelected = b.dataset.view === name;
   $('controls').hidden = $('under').hidden = name !== 'controls';
   $('guide').hidden = name !== 'guide';
   $('active').hidden = name !== 'active';
 }
+// The menu stays open while presets are tried out; a click elsewhere or Esc closes it.
+const openMenu = on => { $('menu').hidden = !on; $('pick').ariaExpanded = on; };
+$('pick').onclick = () => openMenu($('menu').hidden);
+$('picker').onkeydown = e => {
+  if (e.key === 'Escape' && !$('menu').hidden) { e.preventDefault(); openMenu(false); $('pick').focus(); }
+};
+addEventListener('pointerdown', e => { if (!e.target.closest('#picker')) openMenu(false); }, true);
+for (const b of $('scope').children) b.onclick = () => {
+  if (scope === b.dataset.scope) return;
+  scope = b.dataset.scope;
+  chrome.storage.local.set({ scope });
+  const before = running.map(r => ({ tabId: r.tabId, eq: r.eq }));
+  const differ = scope === 'all' && before.some(r => r.tabId !== tabId && JSON.stringify(clean(r.eq)) !== JSON.stringify(clean(eq)));
+  if (scope === 'one') return render();
+  changed();
+  // Other tabs just lost their own settings: say so, and offer them back.
+  if (differ) toast(t('sameSound'), t('undo'), () => {
+    scope = 'one';
+    chrome.storage.local.set({ scope });
+    for (const r of before) { send({ t: 'set', ...r }); if (entry(r.tabId)) entry(r.tabId).eq = r.eq; }
+    if (entry()) eq = clean(entry().eq);
+    render();
+  });
+};
 $('mono').onchange = e => { eq.mono = e.target.checked; changed(); };
 $('night').onchange = e => { eq.night = e.target.checked; changed(); };
 
@@ -485,28 +530,27 @@ function onFrame(m) {
 }
 
 function onState(m) {
-  const wasOn = isOn();
+  const known = !!entry();
   running = m.tabs;
   if (m.sampleRate) sampleRate = m.sampleRate;
-  if (!isOn()) { bins = null; level = 0; if (wasOn && tabId !== homeTab) return edit(homeTab); }
-  const current = running.find(r => r.tabId === tabId);
+  if (!isOn()) { bins = null; level = 0; }
+  if (!entry() && known && tabId !== homeTab) return edit(homeTab);
   // Take the engine's settings on first contact; after that this panel is the one changing them.
-  if (current && !wasOn) eq = clean(current.eq);
+  if (entry() && !known) eq = clean(entry().eq);
   renderTabs();
   render();
 }
 
 function edit(id) {
   tabId = id;
-  const r = running.find(x => x.tabId === id);
-  if (r) eq = clean(r.eq);
+  if (entry()) eq = clean(entry().eq);
   bins = null; level = 0;
   showTitle(); renderTabs(); render();
 }
 
 const titleOf = async id => {
   const tab = await chrome.tabs.get(id).catch(() => null);
-  return tab?.title || running.find(r => r.tabId === id)?.title || '';
+  return tab?.title || entry(id)?.title || '';
 };
 async function showTitle() { $('tabTitle').textContent = await titleOf(tabId); }
 
@@ -515,16 +559,19 @@ function renderTabs() {
   $('active').firstElementChild.hidden = running.length > 0;
   $('tabs').replaceChildren(...running.map(r => {
     const row = document.createElement('div');
-    if (r.tabId === tabId) row.className = 'on';
-    const stop = document.createElement('button');
-    stop.textContent = t('stop');
-    stop.onclick = () => port?.postMessage({ t: 'stop', tabId: r.tabId });
+    row.className = `${r.tabId === tabId ? 'on' : ''} ${r.paused ? 'off' : ''}`;
+    const sw = document.createElement('input');
+    sw.type = 'checkbox'; sw.className = 'switch'; sw.checked = !r.paused;
+    sw.onchange = () => port?.postMessage({ t: 'pause', tabId: r.tabId, on: !sw.checked });
     const go = document.createElement('button');
     go.className = 'link';
-    go.textContent = r.title || t('tab');
-    titleOf(r.tabId).then(s => { if (s) go.textContent = go.title = s; });
+    go.textContent = sw.ariaLabel = r.title || t('tab');
+    titleOf(r.tabId).then(s => { if (s) go.textContent = go.title = sw.ariaLabel = s; });
     go.onclick = () => { edit(r.tabId); view('controls'); };
-    row.append(stop, go);
+    const x = document.createElement('button');
+    x.className = 'x'; x.textContent = '×'; x.title = x.ariaLabel = t('release');
+    x.onclick = () => stop(r.tabId);
+    row.append(sw, go, x);
     return row;
   }));
 }
@@ -534,15 +581,24 @@ const reason = msg =>
   // Same Chrome error for two cases. The toolbar popup always has access, so there it means a protected page.
   /not been invoked|cannot be captured/i.test(msg) ? t(fixedTab ? 'errInvoke' : 'errPage') : t('errStart');
 
-$('power').onclick = async () => {
-  if (isOn()) return send({ t: 'stop' });
+async function start(quiet) {
   busy = true; render();
   const res = await chrome.runtime.sendMessage({ target: 'sw', type: 'start', tabId, title: await titleOf(tabId), eq })
     .catch(e => ({ ok: false, error: String(e) }));
   busy = false;
   if (res?.ok) connect();
-  else { console.warn('TabTone:', res?.error); toast(reason(res?.error || '')); }
+  else if (!quiet) { console.warn('TabTone:', res?.error); toast(reason(res?.error || '')); }
   render();
+}
+// Remembered until the tab closes, so "All tabs" does not switch it back on by itself.
+function stop(id) {
+  chrome.storage.session.set({ [`skip:${id}`]: true });
+  port?.postMessage({ t: 'stop', tabId: id });
+}
+$('power').onclick = () => {
+  if (isOn()) stop(tabId);
+  else if (entry()) send({ t: 'pause', on: false });
+  else start();
 };
 
 /* ---------- frame loop ---------- */
@@ -557,13 +613,19 @@ function loop(now) {
 
 /* ---------- go ---------- */
 homeTab = tabId = fixedTab || (await chrome.tabs.query({ active: true, currentWindow: true }))[0]?.id;
-const { last } = await chrome.storage.local.get('last');
-if (last) eq = clean(last);
+const saved = await chrome.storage.local.get(['last', 'scope']);
+if (saved.last) eq = clean(saved.last);
+if (saved.scope === 'all') scope = 'all';
 readColors();
 await loadPresets();
 showTitle();
 new ResizeObserver(render).observe(graph);
 render();
 if (await chrome.runtime.sendMessage({ target: 'sw', type: 'hasEngine' })) connect();
+// In "All tabs" mode opening the panel is enough to add the tab. Chrome allows no way around that one click.
+if (scope === 'all' && !fixedTab) {
+  const skip = `skip:${tabId}`, on = `on:${tabId}`, seen = await chrome.storage.session.get([skip, on]);
+  if (!seen[skip] && !(on in seen)) await start(true);
+}
 chrome.storage.onChanged.addListener((_c, area) => { if (area === 'sync') loadPresets().then(render); });
 requestAnimationFrame(loop);

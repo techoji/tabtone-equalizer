@@ -5,7 +5,7 @@
 <p align="center">An equalizer for any Chrome tab. Drag the curve and hear the change at once.</p>
 
 <p align="center">
-  <a href="https://github.com/techoji/tabtone-equalizer/releases/latest"><img src="https://img.shields.io/github/v/release/techoji/tabtone-equalizer?style=for-the-badge&labelColor=30363d&color=1f6feb&label=release" alt="Latest release"></a>
+  <a href="https://github.com/techoji/tabtone-equalizer/releases/latest"><img src="https://img.shields.io/github/v/release/techoji/tabtone-equalizer?style=for-the-badge&labelColor=30363d&color=1f6feb&label=release&cacheSeconds=300" alt="Latest release"></a>
   <a href="https://github.com/techoji/tabtone-equalizer#install"><img src="https://img.shields.io/badge/Chrome-116%2B-1a7f37?style=for-the-badge&labelColor=30363d&logo=googlechrome&logoColor=white" alt="Chrome 116+"></a>
   <a href="https://developer.chrome.com/docs/extensions/develop/migrate/what-is-mv3"><img src="https://img.shields.io/badge/Manifest-V3-1a7f37?style=for-the-badge&labelColor=30363d" alt="Manifest V3"></a>
   <a href="https://github.com/techoji/tabtone-equalizer/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-1f6feb?style=for-the-badge&labelColor=30363d" alt="MIT"></a>
@@ -20,34 +20,35 @@
   <a href="https://github.com/techoji/tabtone-equalizer/issues">Report a problem</a>
 </p>
 
-<p align="center"><img src="store/en/screenshot-1.png" width="860" alt="The TabTone panel: an equalizer curve over a live spectrum"></p>
+<p align="center"><img src="docs/images/v1.1.0-curve.png" width="860" alt="The TabTone panel: an equalizer curve over a live spectrum"></p>
 
 ## Features
 
 - **11 movable points** with six filter types: bell, low and high shelf, low and high cut, notch
 - **Volume from 0 to 300%**, with a limiter that holds back distortion
 - **Live spectrum** of what you hear
-- **Presets**: seven built in, plus your own, synced by Chrome
-- **Separate settings for every tab**
+- **Presets** in one menu, each drawn as a small curve: seven built in, plus your own, synced by Chrome
+- **One tab or all tabs**: tune a single tab, or give every equalized tab the same sound
+- **A switch for each tab**, so any of them can be turned off and back on from one list
 - **Night mode**, which raises quiet speech and softens loud scenes, and **mono**
 - **Hold for original** to compare with the untouched sound
 - **Light and dark themes**
 
 <table>
   <tr>
-    <td><img src="store/en/screenshot-2.png" alt="Light theme with saved presets"></td>
-    <td><img src="store/en/screenshot-3.png" alt="Voice preset with night mode on"></td>
+    <td><img src="docs/images/v1.1.0-presets.png" alt="Light theme with saved presets"></td>
+    <td><img src="docs/images/v1.1.0-all-tabs.png" alt="Voice preset applied to all tabs, with night mode on"></td>
   </tr>
 </table>
 
 ## Install
 
-1. Download `tabtone-1.0.0.zip` from the [latest release](https://github.com/techoji/tabtone-equalizer/releases/latest) and unzip it.
+1. Download the `tabtone` zip from the [latest release](https://github.com/techoji/tabtone-equalizer/releases/latest) and unzip it.
 2. Open `chrome://extensions` and turn on **Developer mode**.
 3. Press **Load unpacked** and choose the unzipped folder.
 4. Open a tab with sound, click the TabTone icon and press **Equalize this tab**.
 
-You can close the panel: the sound stays tuned until you stop it or close the tab.
+You can close the panel: the sound stays tuned until you stop it or close the tab. Chrome asks for one click on the icon in each new tab; in **All tabs** mode that click is enough to turn TabTone on.
 
 ## Controls
 
@@ -94,7 +95,7 @@ Plain JavaScript and the Web Audio API: no frameworks, no dependencies, no build
 You need Node.js 22 or later and Python 3. The tools use the installed Chrome with a throwaway profile; set `CHROME` if it is not in the default Windows location.
 
 ```sh
-node tools/test.mjs          # end-to-end checks: real tab audio, measured output levels
+node tools/test.mjs          # end-to-end checks: real tab audio, measured levels, no audible sound
 python tools/locales.py      # rebuild translations
 node tools/shots.mjs en      # store screenshots
 python tools/pack.py         # zip for the Chrome Web Store

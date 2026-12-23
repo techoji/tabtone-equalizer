@@ -11,9 +11,6 @@
   "turnOff": {
     "message": "Stop equalizing this tab"
   },
-  "stop": {
-    "message": "Stop"
-  },
   "tabControls": {
     "message": "Controls"
   },
@@ -48,7 +45,31 @@
     "message": "To save a preset, type a name and press Save preset. To delete one, choose it and press Delete preset."
   },
   "g6": {
-    "message": "Each tab keeps its own settings until you close it or stop the equalizer."
+    "message": "“This tab only” tunes one tab. “All tabs” gives the same sound to every tab you turn TabTone on in."
+  },
+  "g7": {
+    "message": "In Active tabs you can switch any tab off and back on."
+  },
+  "scope": {
+    "message": "Apply to"
+  },
+  "scopeOne": {
+    "message": "This tab only"
+  },
+  "scopeAll": {
+    "message": "All tabs"
+  },
+  "scopeHint": {
+    "message": "Where your changes apply"
+  },
+  "sameSound": {
+    "message": "All tabs now sound the same"
+  },
+  "allNote": {
+    "message": "To add a tab, open it and click the TabTone icon. In “All tabs” mode it turns on right away."
+  },
+  "release": {
+    "message": "Stop and remove from the list"
   },
   "compare": {
     "message": "Hold for original"
@@ -145,6 +166,12 @@
   },
   "p_gentle": {
     "message": "Gentle"
+  },
+  "presets": {
+    "message": "Presets"
+  },
+  "myPresets": {
+    "message": "My presets"
   },
   "presetName": {
     "message": "Preset name"
