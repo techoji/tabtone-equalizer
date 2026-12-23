@@ -1,0 +1,70 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>TabTone Equalizer</title>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header>
+  <h1>TabTone Equalizer</h1>
+  <div class="side"><em data-i18n="warning"></em><span id="tabTitle"></span></div>
+</header>
+
+<nav role="tablist">
+  <button role="tab" data-view="controls" data-i18n="tabControls" aria-selected="true"></button>
+  <button role="tab" data-view="guide" data-i18n="tabGuide" aria-selected="false"></button>
+  <button role="tab" data-view="active" aria-selected="false"><span data-i18n="tabActive"></span><b id="count"></b></button>
+</nav>
+
+<main id="controls">
+  <aside>
+    <button id="spectrum" aria-pressed="true"><span data-i18n="spectrum"></span></button>
+    <label for="vol" data-i18n="volume"></label>
+    <output id="volOut" for="vol"></output>
+    <div class="fader"><i id="level"></i><input id="vol" type="range" min="-100" max="100" step="1" data-i18n-label="volume"></div>
+  </aside>
+  <section id="graph">
+    <canvas id="canvas" aria-hidden="true"></canvas>
+    <div id="points"></div>
+    <output id="tip" hidden></output>
+    <div id="band" hidden>
+      <div id="types" role="radiogroup" data-i18n-label="filterType"></div>
+      <label><span data-i18n="freq"></span><input id="fF" autocomplete="off" spellcheck="false"></label>
+      <label><span data-i18n="gain"></span><input id="fG" autocomplete="off" spellcheck="false"></label>
+      <label data-i18n-title="qHint"><span data-i18n="q"></span><input id="fQ" autocomplete="off" spellcheck="false"></label>
+    </div>
+  </section>
+</main>
+<div id="under">
+  <form id="save">
+    <label class="check" data-i18n-title="monoHint"><input type="checkbox" id="mono"><span data-i18n="mono"></span></label>
+    <label class="check" data-i18n-title="nightHint"><input type="checkbox" id="night"><span data-i18n="night"></span></label>
+    <span class="grow"></span>
+    <input id="saveName" maxlength="30" autocomplete="off" spellcheck="false" data-i18n-label="presetName" data-i18n-placeholder="presetName">
+    <button data-i18n="save"></button>
+    <button type="button" id="delete" data-i18n="deletePreset"></button>
+    <button type="button" id="reset" data-i18n="reset"></button>
+  </form>
+  <div id="chips"></div>
+</div>
+
+<section id="guide" hidden><ul>
+  <li data-i18n="g1"></li><li data-i18n="g2"></li><li data-i18n="g3"></li>
+  <li data-i18n="g4"></li><li data-i18n="g5"></li><li data-i18n="g6"></li>
+</ul></section>
+
+<section id="active" hidden><p data-i18n="noActive"></p><div id="tabs"></div></section>
+
+<div class="center">
+  <button id="power" aria-pressed="false"></button>
+  <button id="compare" data-i18n="compare" data-i18n-title="compareHint"></button>
+</div>
+<footer><button id="theme" class="link"></button><button id="detach" class="link" data-i18n="detach"></button></footer>
+
+<div id="toast" role="status" hidden><span></span><button class="link" hidden></button></div>
+<script type="module" src="popup.js"></script>
+</body>
+</html>

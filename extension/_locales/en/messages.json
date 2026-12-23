@@ -1,0 +1,206 @@
+{
+  "extName": {
+    "message": "TabTone Equalizer"
+  },
+  "extDesc": {
+    "message": "Equalizer for any tab: drag the curve, boost volume, save presets. Audio stays on your device."
+  },
+  "turnOn": {
+    "message": "Equalize this tab"
+  },
+  "turnOff": {
+    "message": "Stop equalizing this tab"
+  },
+  "stop": {
+    "message": "Stop"
+  },
+  "tabControls": {
+    "message": "Controls"
+  },
+  "tabGuide": {
+    "message": "Guide"
+  },
+  "tabActive": {
+    "message": "Active tabs"
+  },
+  "warning": {
+    "message": "Careful: very loud sound can harm your ears and speakers."
+  },
+  "spectrum": {
+    "message": "Spectrum"
+  },
+  "noActive": {
+    "message": "No tabs are being equalized yet."
+  },
+  "g1": {
+    "message": "Drag a point: left and right changes the frequency, up and down changes the loudness."
+  },
+  "g2": {
+    "message": "Scroll over a point to make its band wider or narrower."
+  },
+  "g3": {
+    "message": "Click a point to type exact values or change the filter type."
+  },
+  "g4": {
+    "message": "Double-click a point to bring it back to zero. Hold Shift for fine movement."
+  },
+  "g5": {
+    "message": "To save a preset, type a name and press Save preset. To delete one, choose it and press Delete preset."
+  },
+  "g6": {
+    "message": "Each tab keeps its own settings until you close it or stop the equalizer."
+  },
+  "compare": {
+    "message": "Hold for original"
+  },
+  "compareHint": {
+    "message": "Hold to hear the original sound"
+  },
+  "toLight": {
+    "message": "Light theme"
+  },
+  "toDark": {
+    "message": "Dark theme"
+  },
+  "detach": {
+    "message": "Open in its own window"
+  },
+  "volume": {
+    "message": "Volume"
+  },
+  "band": {
+    "message": "Band"
+  },
+  "filterType": {
+    "message": "Filter type"
+  },
+  "lowshelf": {
+    "message": "Low shelf"
+  },
+  "peaking": {
+    "message": "Bell"
+  },
+  "highshelf": {
+    "message": "High shelf"
+  },
+  "highpass": {
+    "message": "Low cut"
+  },
+  "lowpass": {
+    "message": "High cut"
+  },
+  "notch": {
+    "message": "Notch"
+  },
+  "freq": {
+    "message": "Frequency"
+  },
+  "gain": {
+    "message": "Gain"
+  },
+  "q": {
+    "message": "Q"
+  },
+  "qHint": {
+    "message": "Higher Q makes the band narrower. You can also scroll over a point."
+  },
+  "hz": {
+    "message": "Hz"
+  },
+  "khz": {
+    "message": "kHz"
+  },
+  "db": {
+    "message": "dB"
+  },
+  "mono": {
+    "message": "Mono"
+  },
+  "monoHint": {
+    "message": "Play the same sound in both ears"
+  },
+  "night": {
+    "message": "Night"
+  },
+  "nightHint": {
+    "message": "Night mode: quiet parts get louder, loud parts get softer"
+  },
+  "p_bass": {
+    "message": "Bass"
+  },
+  "p_voice": {
+    "message": "Voice"
+  },
+  "p_air": {
+    "message": "Air"
+  },
+  "p_warm": {
+    "message": "Warm"
+  },
+  "p_cinema": {
+    "message": "Cinema"
+  },
+  "p_laptop": {
+    "message": "Laptop"
+  },
+  "p_gentle": {
+    "message": "Gentle"
+  },
+  "presetName": {
+    "message": "Preset name"
+  },
+  "save": {
+    "message": "+ Save preset"
+  },
+  "deletePreset": {
+    "message": "− Delete preset"
+  },
+  "reset": {
+    "message": "Reset filters"
+  },
+  "deleted": {
+    "message": "“$NAME$” deleted",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "saved": {
+    "message": "“$NAME$” saved",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "updated": {
+    "message": "“$NAME$” updated",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "undo": {
+    "message": "Undo"
+  },
+  "tab": {
+    "message": "Tab"
+  },
+  "errPage": {
+    "message": "Chrome does not allow this page’s sound to be changed. Try it on a regular website."
+  },
+  "errBusy": {
+    "message": "Another extension is already using this tab’s sound. Turn it off there and try again."
+  },
+  "errInvoke": {
+    "message": "Open that tab and click the TabTone icon in the toolbar to turn it on."
+  },
+  "errStart": {
+    "message": "Could not turn on the equalizer. Reload the page and try again."
+  },
+  "errSave": {
+    "message": "Could not save the preset. Delete some old ones and try again."
+  }
+}

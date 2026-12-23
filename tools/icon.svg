@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- White wave, no background. The dark outline keeps it visible on light toolbars. -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M16 78C30 78 30 28 48 28s18 74 36 74 16-46 28-46" stroke="#1b2038" stroke-width="31"/>
+    <path d="M16 78C30 78 30 28 48 28s18 74 36 74 16-46 28-46" stroke="#ffffff" stroke-width="16"/>
+  </g>
+</svg>
