@@ -5,6 +5,10 @@
 <p align="center">An equalizer for any Chrome tab. Drag the curve and hear the change at once.</p>
 
 <p align="center">
+  <a href="https://chromewebstore.google.com/detail/lcmblfacaefgeomkfngghkeohcoollej"><img src="https://img.shields.io/badge/Add_to_Chrome-Chrome_Web_Store-1f6feb?style=for-the-badge&labelColor=30363d&logo=googlechrome&logoColor=white" height="40" alt="Add to Chrome from the Chrome Web Store"></a>
+</p>
+
+<p align="center">
   <a href="https://github.com/techoji/tabtone-equalizer/releases/latest"><img src="https://img.shields.io/github/v/release/techoji/tabtone-equalizer?style=for-the-badge&labelColor=30363d&color=1f6feb&label=release&cacheSeconds=300" alt="Latest release"></a>
   <a href="https://github.com/techoji/tabtone-equalizer#install"><img src="https://img.shields.io/badge/Chrome-116%2B-1a7f37?style=for-the-badge&labelColor=30363d&logo=googlechrome&logoColor=white" alt="Chrome 116+"></a>
   <a href="https://developer.chrome.com/docs/extensions/develop/migrate/what-is-mv3"><img src="https://img.shields.io/badge/Manifest-V3-1a7f37?style=for-the-badge&labelColor=30363d" alt="Manifest V3"></a>
@@ -43,10 +47,13 @@
 
 ## Install
 
+Get it from the [Chrome Web Store](https://chromewebstore.google.com/detail/lcmblfacaefgeomkfngghkeohcoollej). Then open a tab with sound, click the TabTone icon and press **Equalize this tab**.
+
+A new version can reach GitHub before the store finishes its review. To install it by hand:
+
 1. Download the `tabtone` zip from the [latest release](https://github.com/techoji/tabtone-equalizer/releases/latest) and unzip it.
 2. Open `chrome://extensions` and turn on **Developer mode**.
 3. Press **Load unpacked** and choose the unzipped folder.
-4. Open a tab with sound, click the TabTone icon and press **Equalize this tab**.
 
 You can close the panel: the sound stays tuned until you stop it or close the tab. Chrome asks for one click on the icon in each new tab; in **All tabs** mode that click is enough to turn TabTone on.
 
